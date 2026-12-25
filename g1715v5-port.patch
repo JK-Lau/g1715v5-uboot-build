@@ -1,3 +1,66 @@
+diff --git a/arch/arm/dts/Makefile b/arch/arm/dts/Makefile
+index b9642773..80ebd229 100644
+--- a/arch/arm/dts/Makefile
++++ b/arch/arm/dts/Makefile
+@@ -1184,6 +1184,7 @@ dtb-$(CONFIG_ZWRT_BOARD_T60G) += zx279131-ruijie-t60g-uboot.dtb
+ dtb-$(CONFIG_TARGET_ZTE_ZX27913X) += zx279133-zte-g7615av5-uboot.dtb
+ dtb-$(CONFIG_TARGET_ZTE_ZX27913X) += zx279133-zte-g7615v2-uboot.dtb
+ dtb-$(CONFIG_TARGET_ZTE_ZX27913X) += zx279133-zte-g7715v5-uboot.dtb
++dtb-$(CONFIG_TARGET_ZTE_ZX27913X) += zx279133-cmcc-g1715v5-uboot.dtb
+ dtb-$(CONFIG_TARGET_ZTE_ZX27913X) += zx279133-zte-g7606v6-uboot.dtb
+ dtb-$(CONFIG_TARGET_ZTE_ZX27913X) += zx279133-zte-g7611v2-uboot.dtb
+ dtb-$(CONFIG_TARGET_ZTE_ZX27913X) += zx279133-zte-g100s-17n3-uboot.dtb
+diff --git a/arch/arm/dts/zx279133-cmcc-g1715v5-uboot.dts b/arch/arm/dts/zx279133-cmcc-g1715v5-uboot.dts
+new file mode 100644
+index 00000000..46685a1e
+--- /dev/null
++++ b/arch/arm/dts/zx279133-cmcc-g1715v5-uboot.dts
+@@ -0,0 +1,45 @@
++// SPDX-License-Identifier: GPL-2.0+
++/* Minimal U-Boot DTS for ZTE/CMCC G1715V5 (ZX279133, 512 MiB DDR) */
++/dts-v1/;
++
++/ {
++	model = "g1715v5 ZX279133 (ZTE/CMCC G1715V5)";
++	compatible = "zte,133", "zte,zx279133";
++	#address-cells = <2>;
++	#size-cells = <2>;
++
++	chosen {
++		stdout-path = "/soc/serial@10d0d000";
++	};
++
++	aliases {
++		serial0 = "/soc/serial@10d0d000";
++		ethernet0 = "/soc/ethernet@19000000";
++	};
++
++	memory@80000000 {
++		device_type = "memory";
++		reg = <0x0 0x80000000 0x0 0x20000000>;
++	};
++
++	soc {
++		compatible = "simple-bus";
++		#address-cells = <2>;
++		#size-cells = <2>;
++		ranges;
++		bootph-all;
++
++		serial@10d0d000 {
++			compatible = "zte,zx279133-uart";
++			reg = <0x0 0x10d0d000 0x0 0x1000>;
++			status = "okay";
++			bootph-all;
++		};
++
++		ethernet@19000000 {
++			compatible = "zte,zx279133-nppt";
++			reg = <0x0 0x19000000 0x0 0x100000>;
++			status = "okay";
++		};
++	};
++};
 diff --git a/board/zte/zx27913x/Kconfig.boards b/board/zte/zx27913x/Kconfig.boards
 index 2f3836fc..8938e35f 100644
 --- a/board/zte/zx27913x/Kconfig.boards
