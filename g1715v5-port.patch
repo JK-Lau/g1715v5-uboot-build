@@ -97,7 +97,7 @@ index 00000000..575b1aa8
 + * read-only probe (zte_g1715v5_probe / zte_zx279133_probe) over TTL UART before
 + * any flash write. No GPIO/PHY/LED pin is guessed here on purpose.
 + *
-+ * Stock layout (verified via /sys/class/mtd/mtd*/offset):
++ * Stock layout (verified via /sys/class/mtd/mtd<X>/offset):
 + *   0x00000000 3M   u-boot       (RO, chain-load target)
 + *   0x00300000 2M   others       (RO)
 + *   0x00500000 2M   parameter tags (RO)
