@@ -1,0 +1,87 @@
+name: Build ZWRT U-Boot for ZTE/CMCC G1715V5
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'g1715v5-port.patch'
+      - '.github/workflows/build-g1715v5-uboot.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # Pinned to verified upstream commit; bump only after re-checking patch apply.
+  ZWRT_UBOOT_REF: f4149f457661bd02989857a552e2c82122a0863d
+  CROSS_COMPILE: aarch64-linux-gnu-
+
+jobs:
+  build:
+    name: g1715v5 probe + prod uimg + installer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Checkout build repo
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y --no-install-recommends \
+            build-essential bc bison flex libssl-dev device-tree-compiler \
+            python3 python3-pip gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu \
+            pkg-config liblzma-dev gzip
+
+      - name: Clone pinned zwrt-uboot source
+        run: |
+          git clone https://github.com/1948067484/zwrt-uboot.git zwrt-uboot
+          cd zwrt-uboot
+          git checkout "$ZWRT_UBOOT_REF"
+          git apply --check "$GITHUB_WORKSPACE/g1715v5-port.patch"
+          git apply "$GITHUB_WORKSPACE/g1715v5-port.patch"
+
+      - name: Build read-only probe edition
+        working-directory: zwrt-uboot
+        run: |
+          make O=out/build_g1715v5_probe zte_g1715v5_probe_defconfig
+          make O=out/build_g1715v5_probe -j"$(nproc)" u-boot.bin
+          out/build_g1715v5_probe/tools/mkimage -A arm64 -O u-boot -T standalone -C none \
+            -a 0x81000000 -e 0x81000000 -n "ZWRT-2026.10-g1715v5-probe-ro" \
+            -d out/build_g1715v5_probe/u-boot.bin out/u-boot-zwrt-g1715v5-probe-ro.uimg
+
+      - name: Build production chain-load edition
+        working-directory: zwrt-uboot
+        run: |
+          make O=out/build_g1715v5 zte_g1715v5_defconfig
+          make O=out/build_g1715v5 -j"$(nproc)" u-boot.bin
+          out/build_g1715v5/tools/mkimage -A arm64 -O u-boot -T standalone -C none \
+            -a 0x81000000 -e 0x81000000 -n "ZWRT-2026.10-g1715v5" \
+            -d out/build_g1715v5/u-boot.bin out/u-boot-zwrt-g1715v5.uimg
+
+      - name: Host regression test
+        working-directory: zwrt-uboot
+        run: python3 tools/zwrt_zte/test_zwrt_uboot_host.py out/u-boot-zwrt-g1715v5.uimg
+
+      - name: Build single-file installer
+        working-directory: zwrt-uboot
+        env:
+          STRIP: aarch64-linux-gnu-strip
+        run: |
+          ./tools/zwrt_zte/build_installer.sh \
+            --board g1715v5 --soc zx279133 --compat zte,133 \
+            --cc aarch64-linux-gnu-gcc \
+            out/u-boot-zwrt-g1715v5.uimg out/zwrt-uboot-install-g1715v5
+          chmod +x out/zwrt-uboot-install-g1715v5
+          ls -lh out/u-boot-zwrt-g1715v5*.uimg out/zwrt-uboot-install-g1715v5
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ZWRT-G1715V5-U-Boot
+          path: |
+            zwrt-uboot/out/u-boot-zwrt-g1715v5-probe-ro.uimg
+            zwrt-uboot/out/u-boot-zwrt-g1715v5.uimg
+            zwrt-uboot/out/zwrt-uboot-install-g1715v5
+          if-no-files-found: error
+          retention-days: 90
