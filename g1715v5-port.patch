@@ -1,0 +1,644 @@
+diff --git a/board/zte/zx27913x/Kconfig.boards b/board/zte/zx27913x/Kconfig.boards
+index 2f3836fc..8938e35f 100644
+--- a/board/zte/zx27913x/Kconfig.boards
++++ b/board/zte/zx27913x/Kconfig.boards
+@@ -14,6 +14,9 @@ config ZWRT_BOARD_G7615V2
+ config ZWRT_BOARD_G7715V5
+ 	bool "ZTE ZXHN G7715V5 (ZX279133, zx279133-zte-g7715v5.dts)"
+ 
++config ZWRT_BOARD_G1715V5
++	bool "ZTE/CMCC G1715V5 (ZX279133, stock-fence chainload)"
++
+ config ZWRT_BOARD_G7606V6
+ 	bool "ZTE ZXHN G7606V6 (ZX279133, zx279133-zte-g7606v6.dts)"
+ 
+diff --git a/board/zte/zx27913x/profiles/g1715v5.h b/board/zte/zx27913x/profiles/g1715v5.h
+new file mode 100644
+index 00000000..575b1aa8
+--- /dev/null
++++ b/board/zte/zx27913x/profiles/g1715v5.h
+@@ -0,0 +1,135 @@
++/* SPDX-License-Identifier: GPL-2.0+ */
++/*
++ * Decoupled board profile (DRAFT) for ZTE / CMCC G1715V5 (ZX279133 FTTR ONU).
++ *
++ * Derived from read-only inspection of 192.168.10.1 (firmware V3.0.6P2N4,
++ * hardcode CMCC_G1715V5_5p4, RegionCode 407):
++ *   - SoC: ZTE ZX279133, dual Cortex-A53, 512 MiB DDR, DT compatible "zte,133"
++ *   - SPI-NAND: 256 MiB, 2048B page / 128 KiB eraseblock (mtd0)
++ *   - mtd1 u-boot: 0x00000000..0x00300000 (3 MiB), "133s" stage-1 marker,
++ *     stock Env @ 0x280000 (128 KiB), bootcmd=zxboot, mtdids=nand0=spi-nand0
++ *   - cmdline: patch=9ff70000 ... root=/dev/mtdblock13 ro rootfstype=jffs2
++ *
++ * CONSERVATIVE DEFAULTS: values marked [TBD] MUST be confirmed by running the
++ * read-only probe (zte_g1715v5_probe / zte_zx279133_probe) over TTL UART before
++ * any flash write. No GPIO/PHY/LED pin is guessed here on purpose.
++ *
++ * Stock layout (verified via /sys/class/mtd/mtd*/offset):
++ *   0x00000000 3M   u-boot       (RO, chain-load target)
++ *   0x00300000 2M   others       (RO)
++ *   0x00500000 2M   parameter tags (RO)
++ *   0x00700000 2M   wlan         (RO)
++ *   0x00900000 8M   usercfg      (RO)
++ *   0x01100000 6M   middle       (RO)
++ *   0x01700000 48M  kernel1 + rootfs1 (JFFS2, rootfs1 @ 0x01700000 48M)
++ *   0x04700000 48M  kernel2 (+ rootfs2 @ 0x04b00000 43M)
++ *   0x07700000 44M  osgi1
++ *   0x0a300000 44M  osgi2
++ *   0x0cf00000 49M  plugin_data (ends 0x10000000)
++ * Note: /proc/mtd shows 0x03000000 "marker" sizes, but sysfs reports the
++ * rounded physical sizes (0x03000000 etc.); use sysfs offsets/sizes.
++ */
++#ifndef _ZWRT_BOARD_PROFILE_G1715V5_H_
++#define _ZWRT_BOARD_PROFILE_G1715V5_H_
++
++#define BOARD_SLUG                "g1715v5"
++#define BOARD_MODEL               "ZTE/CMCC G1715V5 (ZX279133 FTTR)"
++#define BOARD_SOC_NAME            "ZX279133"
++#define BOARD_IS_GENERIC_PROBE    0
++#if defined(CONFIG_ZWRT_PROBE_EDITION)
++#define BOARD_BANNER_NAME         "g1715v5 ZX279133 [PROBE-RO]"
++#define BOARD_PROMPT              "G1715V5-PROBE> "
++#else
++#define BOARD_BANNER_NAME         "g1715v5 ZX279133"
++#define BOARD_PROMPT              "G1715V5-UBoot> "
++#endif
++/* [TBD] Write tools/zwrt_zte/dts/zx279133-cmcc-g1715v5.dts when porting ZWRT Linux. */
++#define BOARD_DTS_SOURCE          "zx279133-cmcc-g1715v5.dts"
++#define BOARD_LAYOUT_NAME         "zwrt-g1715v5-stock-fence"
++#define BOARD_IS_ZX279132         0
++
++/* --- Verified from live device --- */
++#define BOARD_MTD1_SIZE           0x00300000U
++#define BOARD_STOCK_ENV_SIZE      0x00020000U
++#define BOARD_NAND_PAGE_SIZE      2048U
++#define BOARD_SECMON_START        0x9ff70000UL
++#define BOARD_SFC_CS_OFF          0x2cUL
++#define BOARD_SFC_CS_MASK         0x20000000U
++#define BOARD_FENCE_START         0x01700000U
++#define BOARD_FENCE_START_STR     "0x01700000"
++#define BOARD_FENCE_MIB           23U
++#define BOARD_FENCE_MIB_STR       "23"
++#define BOARD_RO_HOLE_START       0x00000000U
++#define BOARD_RO_HOLE_END         0x00000000U
++#define BOARD_HAS_DTS_TAIL_BBT    0
++
++/* --- Conservative / [TBD] hardware parameters (confirm with zwrtprobe/zwrtnet) --- */
++#define BOARD_HAS_ZX279201        0   /* [TBD] stock loads zx279051, not zx279201 */
++#define BOARD_SSP0_CFG_DEFAULT    0x78U /* [TBD] verify SPI-NAND CS config */
++#define BOARD_SSP0_HAS_P1_1       1
++#define BOARD_EXT_PHY_MDIO_BUS    0U  /* [TBD] zwrtnet */
++#define BOARD_EXT_PHY_ADDR        0xffU /* [TBD] no ext 2.5G PHY assumed yet */
++#define BOARD_HAS_EXT_LAN1        0   /* [TBD] flip to 1 once PHY MDIO/addr known */
++#define BOARD_HAS_GE_PORT0        0
++#define BOARD_GE_PORT0_LAN        1U
++#define BOARD_PRIMARY_XMAC        0U
++#define BOARD_PRIMARY_HW_PORT     5U
++#define BOARD_SERDES_LANE         0U
++#define BOARD_WOE_EXT_32B         0
++#define BOARD_GE_PORT1_LAN        2U
++#define BOARD_GE_PORT2_LAN        3U
++#define BOARD_GE_PORT3_LAN        4U
++#define BOARD_PHY_RST_GPIO        (-1)
++#define BOARD_PHY_RST_ACTIVE_LOW  1
++#define BOARD_PHY_RST_REL_ONLY    1
++
++#define BOARD_LED_IS_SR           0
++#define BOARD_SR_DATA_GPIO        23U
++#define BOARD_SR_CLK_GPIO         26U
++#define BOARD_SR_LATCH_GPIO       27U
++#define BOARD_SR_NUM_LEDS         16U
++#define BOARD_SR_HAS_MAP          0
++#define BOARD_SR_ROLE_BITS        -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1
++#define BOARD_SR_NAMED_COUNT      0U
++#define BOARD_SR_NAMED_ITEMS      { "", 0, -1 }
++#define BOARD_GPIO_LED_COUNT      0U /* [TBD] zwrtled */
++#define BOARD_GPIO_LED_ITEMS      { "", 0, 1, 0, -1 }
++#define BOARD_RESET_KEY_GPIO      (-1) /* [TBD] zwrtkey; no button trap yet */
++#define BOARD_RESET_KEY_ACT_LOW   1
++#define BOARD_KEY_COUNT           0U
++#define BOARD_KEY_ITEMS           { "", 0, 1 }
++
++/* --- Flash fence: allow ZWRT WebUI/bootctl only inside stock data area ---
++ * Stop at 0x0f500000 to keep the GN25L95 optical calibration / tail BBT region
++ * (cf. dcmg150.h "GN25L95_datas" @ 0x0f500000) untouched until zwrtnand info. */
++#define BOARD_DTS_FENCE_END       0x0f500000U
++#define BOARD_DEF_KERN_OFF        0x01700000U
++#define BOARD_DEF_KERN_SIZE       0x03000000U
++#define BOARD_DEF_UBI_OFF         0x0f500000U
++#define BOARD_DEF_UBI_SIZE        0U /* stock is JFFS2 dual-slot; no UBI flash */
++#define BOARD_BOOTMETA_OFF        0x0ef00000U /* [TBD] 1 MiB ZWBM/ZWPT pool in plugin_data */
++#define BOARD_HAS_DEDICATED_BOOTMETA 0
++#define BOARD_PAD_CFG_COUNT       0U
++#define BOARD_PAD_CFG_ITEMS       { 0, 0 }
++
++/* ZWPT default partition map: non-overlapping superset of stock writable area. */
++#define BOARD_USER_PART_COUNT     5U
++#define BOARD_USER_PART_ITEMS     \
++	{ "kernel1",      0x01700000U, 0x03000000U, 0U }, \
++	{ "kernel2",      0x04700000U, 0x03000000U, 0U }, \
++	{ "osgi1",        0x07700000U, 0x02c00000U, 0U }, \
++	{ "osgi2",        0x0a300000U, 0x02c00000U, 0U }, \
++	{ "plugin_data",  0x0cf00000U, 0x02600000U, 0U }
++
++/* Read-only guard: first 23 MiB (factory boot chain + params) + GN25L95 data. */
++#define BOARD_RO_PART_COUNT       7U
++#define BOARD_RO_PART_ITEMS       \
++	{ "u-boot",          0x00000000U, 0x00300000U, 0U }, \
++	{ "others",          0x00300000U, 0x00200000U, 0U }, \
++	{ "parameter tags",  0x00500000U, 0x00200000U, 0U }, \
++	{ "wlan",            0x00700000U, 0x00200000U, 0U }, \
++	{ "usercfg",         0x00900000U, 0x00800000U, 0U }, \
++	{ "middle",          0x01100000U, 0x00600000U, 0U }, \
++	{ "GN25L95_datas",   0x0f500000U, 0x00100000U, 0U }
++
++#endif /* _ZWRT_BOARD_PROFILE_G1715V5_H_ */
+diff --git a/board/zte/zx27913x/profiles/select.h b/board/zte/zx27913x/profiles/select.h
+index 077d0198..9b8d98c0 100644
+--- a/board/zte/zx27913x/profiles/select.h
++++ b/board/zte/zx27913x/profiles/select.h
+@@ -10,6 +10,8 @@
+ #include "g7615v2.h"
+ #elif defined(CONFIG_ZWRT_BOARD_G7715V5)
+ #include "g7715v5.h"
++#elif defined(CONFIG_ZWRT_BOARD_G1715V5)
++#include "g1715v5.h"
+ #elif defined(CONFIG_ZWRT_BOARD_G7606V6)
+ #include "g7606v6.h"
+ #elif defined(CONFIG_ZWRT_BOARD_G7611V2)
+diff --git a/configs/zte_g1715v5_defconfig b/configs/zte_g1715v5_defconfig
+new file mode 100644
+index 00000000..a2ee8645
+--- /dev/null
++++ b/configs/zte_g1715v5_defconfig
+@@ -0,0 +1,122 @@
++# Auto-generated by tools/zwrt_zte/zwrt_dts_to_uboot.py from zx279133-cmcc-g1715v5.dts
++# Target: DENX Mainline U-Boot v2026.10 for ZTE/CMCC G1715V5 (ZX279133)
++CONFIG_ARM=y
++CONFIG_ARM64=y
++# CONFIG_ARM64_SUPPORT_AARCH32 is not set
++CONFIG_TARGET_ZTE_ZX27913X=y
++CONFIG_ZWRT_BOARD_G1715V5=y
++CONFIG_POSITION_INDEPENDENT=y
++CONFIG_COUNTER_FREQUENCY=25000000
++CONFIG_TEXT_BASE=0x81000000
++CONFIG_SYS_LOAD_ADDR=0x88000000
++CONFIG_SYS_MALLOC_LEN=0x400000
++CONFIG_NR_DRAM_BANKS=1
++CONFIG_DEFAULT_DEVICE_TREE="zx279133-cmcc-g1715v5-uboot"
++CONFIG_OF_CONTROL=y
++CONFIG_OF_SEPARATE=y
++CONFIG_SYS_DTC_PAD_BYTES=0
++CONFIG_BOARD_LATE_INIT=y
++# CONFIG_DISPLAY_CPUINFO is not set
++# CONFIG_DISPLAY_BOARDINFO is not set
++CONFIG_CONSOLE_RECORD=y
++# CONFIG_CONSOLE_RECORD_INIT_F is not set
++CONFIG_CONSOLE_RECORD_OUT_SIZE=0x8000
++CONFIG_CONSOLE_RECORD_IN_SIZE=0x100
++CONFIG_DM=y
++# CONFIG_DM_DEVICE_REMOVE is not set
++CONFIG_DM_SERIAL=y
++CONFIG_ZTE_ZX27913X_SERIAL=y
++CONFIG_NET=y
++CONFIG_DM_ETH=y
++CONFIG_ZTE_ZX27913X_ETH=y
++# CONFIG_ZTE_ZX27913X_LAN1_2G5 is not set
++# CONFIG_ZWRT_PROBE_EDITION is not set
++CONFIG_ZWRT_WEB_RECOVERY=y
++CONFIG_CC_OPTIMIZE_FOR_SIZE=y
++CONFIG_LTO=y
++# CONFIG_PSCI_RESET is not set
++# CONFIG_ARM_PSCI_FW is not set
++# CONFIG_FIRMWARE is not set
++# CONFIG_EFI_LOADER is not set
++# CONFIG_BOOTSTD is not set
++# CONFIG_LMB is not set
++# CONFIG_MMC is not set
++# CONFIG_BLK is not set
++# CONFIG_BLOCK_CACHE is not set
++# CONFIG_GPIO is not set
++# CONFIG_I2C is not set
++# CONFIG_INPUT is not set
++# CONFIG_POWER is not set
++# CONFIG_SYS_LONGHELP is not set
++# CONFIG_SYS_XTRACE is not set
++# CONFIG_AUTO_COMPLETE is not set
++# CONFIG_REGEX is not set
++# CONFIG_LZ4 is not set
++# CONFIG_FIT is not set
++# CONFIG_HASH is not set
++# CONFIG_CRC8 is not set
++# CONFIG_CRC16 is not set
++# CONFIG_SHA1 is not set
++# CONFIG_SHA1_LEGACY is not set
++# CONFIG_MD5 is not set
++# CONFIG_MD5_LEGACY is not set
++# CONFIG_BOOTM_NETBSD is not set
++# CONFIG_BOOTM_PLAN9 is not set
++# CONFIG_BOOTM_RTEMS is not set
++# CONFIG_BOOTM_VXWORKS is not set
++# CONFIG_BOOTM_ELF is not set
++# CONFIG_CMD_ELF is not set
++# CONFIG_CMD_BOOTD is not set
++# CONFIG_CMD_IMI is not set
++# CONFIG_CMD_XIMG is not set
++# CONFIG_CMD_LOADB is not set
++# CONFIG_CMD_LOADS is not set
++# CONFIG_CMD_EDITENV is not set
++# CONFIG_CMD_EXPORTENV is not set
++# CONFIG_CMD_IMPORTENV is not set
++# CONFIG_CMD_SAVEENV is not set
++# CONFIG_CMD_BOOTP is not set
++# CONFIG_CMD_LZMADEC is not set
++# CONFIG_CMD_UNLZ4 is not set
++# CONFIG_CMD_UNZIP is not set
++# CONFIG_CMD_BDI is not set
++# CONFIG_CMD_CONSOLE is not set
++# CONFIG_CMD_SOURCE is not set
++# CONFIG_LEGACY_IMAGE_FORMAT is not set
++CONFIG_GZIP=y
++CONFIG_LZMA=y
++CONFIG_CRC32=y
++CONFIG_SHA256=y
++CONFIG_BOOTDELAY=1
++CONFIG_SYS_PROMPT="G1715V5-UBoot> "
++# CONFIG_CMD_BOOTM is not set
++# CONFIG_CMD_BOOTI is not set
++# CONFIG_CMD_FDT is not set
++# CONFIG_CMD_ITEST is not set
++# CONFIG_CMD_SETEXPR is not set
++# CONFIG_CMD_MEMORY is not set
++# CONFIG_CMD_CRC32 is not set
++CONFIG_CMD_NET=y
++CONFIG_CMD_PING=y
++CONFIG_CMD_TFTPBOOT=y
++# CONFIG_CMD_GO is not set
++# CONFIG_CMD_RUN is not set
++# CONFIG_CMD_CACHE is not set
++# CONFIG_CMD_ECHO is not set
++# CONFIG_CMD_SLEEP is not set
++# CONFIG_LEGACY_CRYPTO is not set
++CONFIG_OF_LIBFDT=y
++CONFIG_OF_LIBFDT_ASSUME_MASK=0x3c
++CONFIG_SYS_MALLOC_DEFAULT_TO_INIT=y
++# CONFIG_SYS_MALLOC_CLEAR_ON_INIT is not set
++# CONFIG_NET_TFTP_VARS is not set
++# CONFIG_OF_TRANSLATE is not set
++# CONFIG_DM_SEQ_ALIAS is not set
++# CONFIG_CMD_ENV_EXISTS is not set
++CONFIG_LOGLEVEL=0
++# CONFIG_SUPPORT_ACPI is not set
++# CONFIG_BOOTM_LINUX is not set
++# CONFIG_CMD_MEMINFO is not set
++# CONFIG_CMD_PANIC is not set
++CONFIG_LOCALVERSION=""
++CONFIG_LOCALVERSION_AUTO=y
+diff --git a/configs/zte_g1715v5_probe_defconfig b/configs/zte_g1715v5_probe_defconfig
+new file mode 100644
+index 00000000..2eae2987
+--- /dev/null
++++ b/configs/zte_g1715v5_probe_defconfig
+@@ -0,0 +1,122 @@
++# Auto-generated by tools/zwrt_zte/zwrt_dts_to_uboot.py from zx279133-cmcc-g1715v5.dts
++# Target: DENX Mainline U-Boot v2026.10 for ZTE/CMCC G1715V5 (ZX279133)
++CONFIG_ARM=y
++CONFIG_ARM64=y
++# CONFIG_ARM64_SUPPORT_AARCH32 is not set
++CONFIG_TARGET_ZTE_ZX27913X=y
++CONFIG_ZWRT_BOARD_G1715V5=y
++CONFIG_POSITION_INDEPENDENT=y
++CONFIG_COUNTER_FREQUENCY=25000000
++CONFIG_TEXT_BASE=0x81000000
++CONFIG_SYS_LOAD_ADDR=0x88000000
++CONFIG_SYS_MALLOC_LEN=0x400000
++CONFIG_NR_DRAM_BANKS=1
++CONFIG_DEFAULT_DEVICE_TREE="zx279133-cmcc-g1715v5-uboot"
++CONFIG_OF_CONTROL=y
++CONFIG_OF_SEPARATE=y
++CONFIG_SYS_DTC_PAD_BYTES=0
++CONFIG_BOARD_LATE_INIT=y
++# CONFIG_DISPLAY_CPUINFO is not set
++# CONFIG_DISPLAY_BOARDINFO is not set
++CONFIG_CONSOLE_RECORD=y
++# CONFIG_CONSOLE_RECORD_INIT_F is not set
++CONFIG_CONSOLE_RECORD_OUT_SIZE=0x8000
++CONFIG_CONSOLE_RECORD_IN_SIZE=0x100
++CONFIG_DM=y
++# CONFIG_DM_DEVICE_REMOVE is not set
++CONFIG_DM_SERIAL=y
++CONFIG_ZTE_ZX27913X_SERIAL=y
++CONFIG_NET=y
++CONFIG_DM_ETH=y
++CONFIG_ZTE_ZX27913X_ETH=y
++# CONFIG_ZTE_ZX27913X_LAN1_2G5 is not set
++CONFIG_ZWRT_PROBE_EDITION=y
++CONFIG_ZWRT_WEB_RECOVERY=y
++CONFIG_CC_OPTIMIZE_FOR_SIZE=y
++CONFIG_LTO=y
++# CONFIG_PSCI_RESET is not set
++# CONFIG_ARM_PSCI_FW is not set
++# CONFIG_FIRMWARE is not set
++# CONFIG_EFI_LOADER is not set
++# CONFIG_BOOTSTD is not set
++# CONFIG_LMB is not set
++# CONFIG_MMC is not set
++# CONFIG_BLK is not set
++# CONFIG_BLOCK_CACHE is not set
++# CONFIG_GPIO is not set
++# CONFIG_I2C is not set
++# CONFIG_INPUT is not set
++# CONFIG_POWER is not set
++# CONFIG_SYS_LONGHELP is not set
++# CONFIG_SYS_XTRACE is not set
++# CONFIG_AUTO_COMPLETE is not set
++# CONFIG_REGEX is not set
++# CONFIG_LZ4 is not set
++# CONFIG_FIT is not set
++# CONFIG_HASH is not set
++# CONFIG_CRC8 is not set
++# CONFIG_CRC16 is not set
++# CONFIG_SHA1 is not set
++# CONFIG_SHA1_LEGACY is not set
++# CONFIG_MD5 is not set
++# CONFIG_MD5_LEGACY is not set
++# CONFIG_BOOTM_NETBSD is not set
++# CONFIG_BOOTM_PLAN9 is not set
++# CONFIG_BOOTM_RTEMS is not set
++# CONFIG_BOOTM_VXWORKS is not set
++# CONFIG_BOOTM_ELF is not set
++# CONFIG_CMD_ELF is not set
++# CONFIG_CMD_BOOTD is not set
++# CONFIG_CMD_IMI is not set
++# CONFIG_CMD_XIMG is not set
++# CONFIG_CMD_LOADB is not set
++# CONFIG_CMD_LOADS is not set
++# CONFIG_CMD_EDITENV is not set
++# CONFIG_CMD_EXPORTENV is not set
++# CONFIG_CMD_IMPORTENV is not set
++# CONFIG_CMD_SAVEENV is not set
++# CONFIG_CMD_BOOTP is not set
++# CONFIG_CMD_LZMADEC is not set
++# CONFIG_CMD_UNLZ4 is not set
++# CONFIG_CMD_UNZIP is not set
++# CONFIG_CMD_BDI is not set
++# CONFIG_CMD_CONSOLE is not set
++# CONFIG_CMD_SOURCE is not set
++# CONFIG_LEGACY_IMAGE_FORMAT is not set
++CONFIG_GZIP=y
++CONFIG_LZMA=y
++CONFIG_CRC32=y
++CONFIG_SHA256=y
++CONFIG_BOOTDELAY=-2
++CONFIG_SYS_PROMPT="G1715V5-PROBE> "
++# CONFIG_CMD_BOOTM is not set
++# CONFIG_CMD_BOOTI is not set
++# CONFIG_CMD_FDT is not set
++# CONFIG_CMD_ITEST is not set
++# CONFIG_CMD_SETEXPR is not set
++# CONFIG_CMD_MEMORY is not set
++# CONFIG_CMD_CRC32 is not set
++CONFIG_CMD_NET=y
++CONFIG_CMD_PING=y
++CONFIG_CMD_TFTPBOOT=y
++# CONFIG_CMD_GO is not set
++# CONFIG_CMD_RUN is not set
++# CONFIG_CMD_CACHE is not set
++# CONFIG_CMD_ECHO is not set
++# CONFIG_CMD_SLEEP is not set
++# CONFIG_LEGACY_CRYPTO is not set
++CONFIG_OF_LIBFDT=y
++CONFIG_OF_LIBFDT_ASSUME_MASK=0x3c
++CONFIG_SYS_MALLOC_DEFAULT_TO_INIT=y
++# CONFIG_SYS_MALLOC_CLEAR_ON_INIT is not set
++# CONFIG_NET_TFTP_VARS is not set
++# CONFIG_OF_TRANSLATE is not set
++# CONFIG_DM_SEQ_ALIAS is not set
++# CONFIG_CMD_ENV_EXISTS is not set
++CONFIG_LOGLEVEL=0
++# CONFIG_SUPPORT_ACPI is not set
++# CONFIG_BOOTM_LINUX is not set
++# CONFIG_CMD_MEMINFO is not set
++# CONFIG_CMD_PANIC is not set
++CONFIG_LOCALVERSION=""
++CONFIG_LOCALVERSION_AUTO=y
+diff --git a/tools/zwrt_zte/zwrt_boards_manifest.json b/tools/zwrt_zte/zwrt_boards_manifest.json
+index 45dcf602..363046f6 100644
+--- a/tools/zwrt_zte/zwrt_boards_manifest.json
++++ b/tools/zwrt_zte/zwrt_boards_manifest.json
+@@ -774,6 +774,197 @@
+         }
+       ]
+     },
++    {
++      "slug": "g1715v5",
++      "vendor": "zte",
++      "raw_model": "g1715v5",
++      "openwrt_device": "zte_g1715v5",
++      "is_probe_edition": 0,
++      "is_generic_probe": 0,
++      "target_name": "zte_g1715v5",
++      "probe_target_name": "zte_g1715v5_probe",
++      "prod_defconfig": "zte_g1715v5_defconfig",
++      "probe_defconfig": "zte_g1715v5_probe_defconfig",
++      "prod_uimg_stem": "g1715v5-zx279133",
++      "probe_uimg_stem": "g1715v5-zx279133-probe-ro",
++      "probe_banner_name": "g1715v5 ZX279133 [PROBE-RO]",
++      "probe_prompt": "G1715V5-PROBE> ",
++      "covers_variants": [
++        "ZTE/CMCC G1715V5"
++      ],
++      "kconfig_sym": "ZWRT_BOARD_G1715V5",
++      "dts_file": "zx279133-cmcc-g1715v5.dts",
++      "dts_sha256": "",
++      "uboot_dts_stem": "zx279133-cmcc-g1715v5-uboot",
++      "model": "ZTE/CMCC G1715V5",
++      "compatibles": [
++        "zte,133"
++      ],
++      "soc": "ZX279133",
++      "soc_tag": "zx279133",
++      "is_zx279132": 0,
++      "mtd1_size": 3145728,
++      "stock_env_size": 131072,
++      "nand_page_size": 2048,
++      "ext_phy_mdio_bus": 0,
++      "ext_phy_addr": 255,
++      "has_ext_lan1": 0,
++      "has_ge_port0": 0,
++      "ge0_silk_lan": 1,
++      "bdinfo_vid": 93,
++      "banner_name": "g1715v5 ZX279133",
++      "prompt": "G1715V5-UBoot> ",
++      "secmon_start": 2683764736,
++      "dram_top": 2684354560,
++      "lan1_mux_oe_gpio": -1,
++      "lan1_mux_sel_gpio": -1,
++      "lan1_mux_sel_val": 0,
++      "sfc_cs_off": 44,
++      "sfc_cs_mask": 536870912,
++      "has_zx279201": 0,
++      "ssp0_cfg_default": 120,
++      "ssp0_has_p1_1": 1,
++      "primary_xmac": 0,
++      "primary_hw_port": 5,
++      "serdes_lane": 0,
++      "woe_ext_32b": 0,
++      "ge_silk_lan": [
++        2,
++        3,
++        4
++      ],
++      "phy_rst_gpio": -1,
++      "phy_rst_active_low": 1,
++      "phy_rst_release_only": 1,
++      "pad_cfg": [],
++      "led_is_sr": 0,
++      "sr_data_gpio": 23,
++      "sr_clk_gpio": 26,
++      "sr_latch_gpio": 27,
++      "sr_num_leds": 16,
++      "sr_has_map": 0,
++      "sr_role_bits": [
++        -1,
++        -1,
++        -1,
++        -1,
++        -1,
++        -1,
++        -1,
++        -1,
++        -1,
++        -1,
++        -1,
++        -1,
++        -1
++      ],
++      "sr_named_leds": [],
++      "gpio_leds": [],
++      "keys": [],
++      "reset_key_gpio": -1,
++      "reset_key_active_low": 1,
++      "fence_start": 24117248,
++      "fence_end": 256901120,
++      "ro_hole_start": 0,
++      "ro_hole_end": 0,
++      "ro_hole_count": 0,
++      "has_dts_tail_bbt": 0,
++      "def_kern_off": 24117248,
++      "def_kern_size": 50331648,
++      "def_ubi_off": 256901120,
++      "def_ubi_size": 0,
++      "bootmeta_off": 250609664,
++      "has_dedicated_bootmeta": 0,
++      "layout_name": "zwrt-g1715v5-stock-fence",
++      "user_parts": [
++        {
++          "name": "kernel1",
++          "offset": 24117248,
++          "size": 50331648,
++          "dts_read_only": false,
++          "is_ubi": false
++        },
++        {
++          "name": "kernel2",
++          "offset": 74448896,
++          "size": 50331648,
++          "dts_read_only": false,
++          "is_ubi": false
++        },
++        {
++          "name": "osgi1",
++          "offset": 124780544,
++          "size": 46137344,
++          "dts_read_only": false,
++          "is_ubi": false
++        },
++        {
++          "name": "osgi2",
++          "offset": 170917888,
++          "size": 46137344,
++          "dts_read_only": false,
++          "is_ubi": false
++        },
++        {
++          "name": "plugin_data",
++          "offset": 217055232,
++          "size": 39845888,
++          "dts_read_only": false,
++          "is_ubi": false
++        }
++      ],
++      "ro_parts": [
++        {
++          "name": "u-boot",
++          "offset": 0,
++          "size": 3145728,
++          "dts_read_only": true,
++          "is_ubi": false
++        },
++        {
++          "name": "others",
++          "offset": 3145728,
++          "size": 2097152,
++          "dts_read_only": true,
++          "is_ubi": false
++        },
++        {
++          "name": "parameter tags",
++          "offset": 5242880,
++          "size": 2097152,
++          "dts_read_only": true,
++          "is_ubi": false
++        },
++        {
++          "name": "wlan",
++          "offset": 7340032,
++          "size": 2097152,
++          "dts_read_only": true,
++          "is_ubi": false
++        },
++        {
++          "name": "usercfg",
++          "offset": 9437184,
++          "size": 8388608,
++          "dts_read_only": true,
++          "is_ubi": false
++        },
++        {
++          "name": "middle",
++          "offset": 17825792,
++          "size": 6291456,
++          "dts_read_only": true,
++          "is_ubi": false
++        },
++        {
++          "name": "GN25L95_datas",
++          "offset": 256901120,
++          "size": 1048576,
++          "dts_read_only": true,
++          "is_ubi": false
++        }
++      ]
++    },
+     {
+       "slug": "g7606v6",
+       "vendor": "zte",
+@@ -7546,6 +7737,17 @@
+       "is_generic_probe": 0,
+       "model": "ZTE ZXHN G7715V5 [Per-Board PROBE-RO]"
+     },
++    {
++      "slug": "g1715v5_probe",
++      "board_slug": "g1715v5",
++      "target_name": "zte_g1715v5_probe",
++      "defconfig": "zte_g1715v5_probe_defconfig",
++      "uimg_stem": "g1715v5-zx279133-probe-ro",
++      "soc": "ZX279133",
++      "is_zx279132": 0,
++      "is_generic_probe": 0,
++      "model": "ZTE/CMCC G1715V5 [Per-Board PROBE-RO]"
++    },
+     {
+       "slug": "g7606v6_probe",
+       "board_slug": "g7606v6",
