@@ -12,8 +12,8 @@ permissions:
   contents: read
 
 env:
-  # Pinned to verified upstream commit; bump only after re-checking patch apply.
-  ZWRT_UBOOT_REF: f4149f457661bd02989857a552e2c82122a0863d
+  # Pinned to verified upstream commit (1948067484/zwrt-uboot main); bump only after re-checking patch apply.
+  ZWRT_UBOOT_REF: ba32ab61bc5acacb55ed9a796b8401462dbe1e06
   CROSS_COMPILE: aarch64-linux-gnu-
 
 jobs:
